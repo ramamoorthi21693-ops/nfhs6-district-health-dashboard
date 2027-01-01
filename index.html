@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India District Health Dashboard (NFHS-6, 2023-24)</title>
+<style>
+:root{--accent:#087e80;--ink:#173337;--muted:#52686c;--line:#d8e3e4;--soft:#f1f7f7;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1500px;margin:auto;padding:30px clamp(16px,3vw,48px) 36px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.2vw,46px);line-height:1.15;letter-spacing:-.04em}
+h2{font-size:clamp(20px,2vw,27px);letter-spacing:-.025em;line-height:1.25}
+.eyebrow{color:var(--accent);font-size:12px;font-weight:750;letter-spacing:.15em;text-transform:uppercase;margin-bottom:8px}
+.subtitle,.note{color:var(--muted)}.subtitle{margin:9px 0 19px;font-size:clamp(15px,1.4vw,19px)}
+.filters,.panel,.kpi,.insights{border:1px solid var(--line);border-radius:12px;background:white}
+.filters{display:flex;align-items:end;gap:14px;flex-wrap:wrap;padding:15px;background:var(--soft)}
+label{display:flex;flex-direction:column;gap:4px;font-weight:650;font-size:14px}
+select,input,button{font:inherit;color:var(--ink);border:1px solid #b7cbcd;background:white;border-radius:7px;padding:9px 12px;min-height:42px}
+select,input{max-width:100%}button{cursor:pointer;font-weight:600}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.search{flex:1;min-width:180px}.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:18px 0}
+.kpi{padding:15px 14px;min-width:0;border-top:3px solid var(--accent)}
+.kpi span{display:block;color:var(--muted);font-weight:600;font-size:14px;line-height:1.3;min-height:2.6em}
+.kpi strong{font-size:clamp(24px,2.6vw,39px);line-height:1.2;letter-spacing:-.04em;font-variant-numeric:tabular-nums;display:block;margin-top:7px}
+.panel,.insights{padding:clamp(15px,2vw,26px);margin-bottom:16px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:start;flex-wrap:wrap;margin-bottom:12px}
+.note{font-size:14px}.panel-head .note{margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chartbox{position:relative;width:100%;height:340px;min-width:0}
+.state-chart{height:390px}.rank-chart{height:450px}
+canvas{display:block;width:100%;height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0 10px}
+.legend span{display:flex;align-items:center;gap:5px}.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.corr{color:var(--accent);font-weight:750;font-size:16px;margin:5px 0}
+.tip{display:none;position:absolute;z-index:3;background:#173337;color:white;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.4;pointer-events:none;max-width:240px;white-space:pre-line;box-shadow:0 2px 8px #0002}
+.empty{display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:var(--muted);background:#fff9;font-weight:600;pointer-events:none}
+.tablewrap{overflow:auto;max-height:530px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--soft);z-index:1}
+th button{padding:0;min-height:28px;border:0;background:transparent;text-align:left;font-size:13px}
+tbody tr:nth-child(even){background:#f8fbfb}
+.pages{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.insights{background:var(--soft)}.insights ul{margin:8px 0 0;padding-left:22px}.insights li{margin:5px 0}
+footer{border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:14px}
+footer h2{color:var(--ink);margin-bottom:8px}footer p{margin:5px 0}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){main{padding-top:18px}.two{grid-template-columns:1fr;gap:0}.kpis{grid-template-columns:repeat(2,1fr)}.filters label{flex:1;min-width:145px}.chartbox{height:300px}.state-chart{height:350px}.rank-chart{height:430px}}
+@media print{.filters,.pages{display:none}.panel,.kpi,.insights{break-inside:avoid}.tablewrap{max-height:none;overflow:visible}}
+
+[hidden]{display:none!important}
+.upload{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.upload input{border:0;padding:4px;max-width:100%}
+.status{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.empty-start{padding:38px 20px;border:1px dashed #b7cbcd;border-radius:12px;text-align:center;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">District health · Survey explorer</div>
+<h1>India District Health Dashboard (NFHS-6, 2023-24)</h1>
+<p class="subtitle">Explore district health coverage, child nutrition and the relative health gap.</p>
+<div class="upload">
+<label>Load a clean merged CSV<input id="csvFile" type="file" accept=".csv,text/csv"></label>
+<p id="status" class="status" role="status" aria-live="polite">No file loaded.</p>
+</div>
+<div class="filters" id="filterBar" hidden>
+<label>State<select id="state"><option value="">All states</option></select></label>
+<label>Need group<select id="group"><option value="">All groups</option><option value="Low need">Low</option><option>Moderate</option><option>High</option><option>Critical</option></select></label>
+<label class="search">District search<input id="search" type="search" placeholder="Search district name"></label>
+<button id="reset" type="button">Reset filters</button>
+</div>
+</header>
+<div id="emptyStart" class="empty-start">Choose the clean merged CSV to view the dashboard. Your file stays in this browser.</div>
+<div id="dashboard" hidden>
+<section class="kpis"  aria-label="Key figures">
+<div class="kpi"><span>Districts shown</span><strong id="k0">—</strong></div>
+<div class="kpi"><span>Median institutional births</span><strong id="k1">—</strong></div>
+<div class="kpi"><span>Median full vaccination</span><strong id="k2">—</strong></div>
+<div class="kpi"><span>Median health insurance</span><strong id="k3">—</strong></div>
+<div class="kpi"><span>Median child stunting</span><strong id="k4">—</strong></div>
+<div class="kpi"><span>Median women’s schooling, 10+ years</span><strong id="k5">—</strong></div>
+</section>
+<section class="panel">
+<div class="panel-head"><div><h2>State comparison</h2><p class="note">Unweighted district averages for the current selection, highest first.</p></div>
+<label>Indicator<select id="indicator"></select></label></div>
+<div class="chartbox state-chart"><canvas id="stateChart" role="img" aria-label="State average bar chart"></canvas><div class="tip"></div><div class="empty">No matching data</div></div>
+</section>
+<div class="two">
+<section class="panel">
+<div class="panel-head"><div><h2>Schooling and stunting</h2><p class="note">Women with 10+ years of schooling versus children under five stunted.</p></div></div>
+<div id="corr1" class="corr"></div><div class="legend" id="legend1"></div>
+<div class="chartbox"><canvas id="scatter1" role="img" aria-label="Schooling versus stunting scatter plot"></canvas><div class="tip"></div><div class="empty">No matching data</div></div>
+</section>
+<section class="panel">
+<div class="panel-head"><div><h2>Births and vaccination</h2><p class="note">Institutional births versus full vaccination at ages 12–23 months.</p></div></div>
+<div id="corr2" class="corr"></div><div class="legend" id="legend2"></div>
+<div class="chartbox"><canvas id="scatter2" role="img" aria-label="Institutional births versus vaccination scatter plot"></canvas><div class="tip"></div><div class="empty">No matching data</div></div>
+</section>
+</div>
+<section class="panel">
+<div class="panel-head"><div><h2>Highest health gap</h2><p class="note">Up to 15 districts with the highest index in the current selection.</p></div></div>
+<div class="chartbox rank-chart"><canvas id="rankChart" role="img" aria-label="Highest district health gap index scores"></canvas><div class="tip"></div><div class="empty">No matching data</div></div>
+</section>
+<section class="panel">
+<div class="panel-head"><div><h2>District data</h2><p class="note">Select a column heading to sort. n&lt;25 means Too few cases (n&lt;25) for vaccination.</p></div></div>
+<div class="tablewrap" id="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<div class="pages"><span id="pageInfo" class="note"></span><button id="prev">Previous</button><button id="next">Next</button></div>
+</section>
+<section class="insights"><h2>Key insights</h2>
+<p class="note">Findings for the full uploaded dataset.</p><ul id="insightList"></ul></section>
+<footer><h2>About the data</h2>
+<p>Source: NFHS-6 (2023-24) district fact sheets, IIPS/MoHFW, compendium released 21 Aug 2026. Values are provisional and were parsed by an unofficial tool.</p>
+<p>Manipur was not surveyed. Puducherry district is missing from the parse. Blank vaccination values mean fewer than 25 cases and are excluded from calculations involving vaccination.</p>
+<p>State averages are unweighted district averages. Survey estimates have sampling uncertainty. Correlations do not establish causation.</p>
+<p>Index method: eight indicators are min-max scaled, with lower coverage, water and schooling and higher undernutrition increasing need. Available indicators are averaged equally, then rescaled to 0–100; quartiles define the four groups. Missing vaccination uses seven indicators.</p>
+</footer>
+</div>
+</main>
+<script>
+"use strict";
+const fields=[
+ ["state","State"],["district","District"],["institutional_births_pct","Institutional births %"],
+ ["children_12_23m_fully_vaccinated_pct","Full vaccination %"],["hh_health_insurance_pct","Health insurance %"],
+ ["children_u5_stunted_pct","Stunting %"],["children_u5_wasted_pct","Wasting %"],
+ ["children_u5_underweight_pct","Underweight %"],["pop_hh_improved_drinking_water_pct","Improved water %"],
+ ["women_10plus_years_schooling_pct","Women’s schooling %"],["vaccination_missing_flag","Vaccination missing"],
+ ["index_indicator_count","Index indicators"],["district_health_gap_index","Health gap index"],["need_group","Need group"]
+];
+const indicators=fields.slice(2,10);
+const groups=["Low need","Moderate","High","Critical"];
+const colors=["#a1cfd0","#66abad","#25898c","#075d62"];
+const $=id=>document.getElementById(id);
+const birth=fields[2][0],vacc=fields[3][0],school=fields[9][0],stunt=fields[5][0],index=fields[12][0];
+const valid=v=>typeof v==="number" && Number.isFinite(v);
+const values=(rows,key)=>rows.map(r=>r[key]).filter(valid);
+function mean(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:null}
+function median(a){if(!a.length)return null;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2}
+function corr(rows,x,y){
+ const p=rows.filter(r=>valid(r[x])&&valid(r[y]));if(p.length<2)return null;
+ const ax=mean(values(p,x)),ay=mean(values(p,y));let xx=0,yy=0,xy=0;
+ for(const r of p){const a=r[x]-ax,b=r[y]-ay;xx+=a*a;yy+=b*b;xy+=a*b}
+ return xx&&yy?xy/Math.sqrt(xx*yy):null;
+}
+for(const [key,label] of indicators){const o=document.createElement("option");o.value=key;o.textContent=label;$("indicator").append(o)}
+for(const id of ["legend1","legend2"])groups.forEach((g,i)=>{
+ const s=document.createElement("span"),dot=document.createElement("i");dot.className="dot";dot.style.background=colors[i];s.append(dot,document.createTextNode(g));$(id).append(s);
+});
+let DATA=[],rows=[],sortKey=index,sortDir=-1,page=0;
+const pageSize=25,charts={};
+function filtered(){
+ const s=$("state").value,g=$("group").value,q=$("search").value.trim().toLocaleLowerCase();
+ return DATA.filter(r=>(!s||r.state===s)&&(!g||r.need_group===g)&&(!q||r.district.toLocaleLowerCase().includes(q)));
+}
+function kpis(){
+ $("k0").textContent=rows.length.toLocaleString();
+ [birth,vacc,fields[4][0],stunt,school].forEach((k,i)=>{const m=median(values(rows,k));$("k"+(i+1)).textContent=m===null?"—":m.toFixed(2)+"%"});
+}
+function tipText(r,x,y,xlabel,ylabel){return r.district+" · "+r.state+"\n"+xlabel+": "+r[x].toFixed(1)+"%\n"+ylabel+": "+r[y].toFixed(1)+"%"}
+function scatterSpec(x,y,xlabel,ylabel){
+ const p=rows.filter(r=>valid(r[x])&&valid(r[y]));
+ return {type:"scatter",xlabel:xlabel+" (%)",ylabel:ylabel+" (%)",datasets:groups.map((g,i)=>({
+ label:g,backgroundColor:colors[i],borderColor:colors[i],pointRadius:4,pointHoverRadius:6,
+ data:p.filter(r=>r.need_group===g).map(r=>({x:r[x],y:r[y],tip:tipText(r,x,y,xlabel,ylabel)}))
+ }))};
+}
+function barSpec(labels,data,tip,axis="x"){
+ return {type:"bar",axis,labels,datasets:[{label:"Value",data,backgroundColor:"#087e80",borderRadius:3}],tips:tip};
+}
+function chartJsSpec(s){
+ const opts={responsive:true,maintainAspectRatio:false,animation:false,
+  plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>s.type==="scatter"?c.raw.tip:s.tips[c.dataIndex]}}},
+  scales:{}};
+ let datasets=s.datasets;
+ if(s.type==="scatter"){
+  opts.scales={x:{title:{display:true,text:s.xlabel},ticks:{maxTicksLimit:6}},y:{title:{display:true,text:s.ylabel},ticks:{maxTicksLimit:6}}};
+ }else{
+  opts.indexAxis=s.axis;
+  if(s.axis==="y")opts.scales={x:{beginAtZero:true,ticks:{maxTicksLimit:6}},y:{ticks:{autoSkip:false,font:{size:11}}}};
+  else opts.scales={x:{ticks:{autoSkip:false,maxRotation:65,minRotation:45,font:{size:10}}},y:{beginAtZero:true,ticks:{maxTicksLimit:6}}};
+ }
+ return {type:s.type,data:{labels:s.labels||[],datasets},options:opts};
+}
+// A small canvas renderer keeps charts available when the CDN cannot be reached.
+const fallbackSpecs={};
+function drawFallback(id,s){
+ const canvas=$(id),box=canvas.parentElement,tip=box.querySelector(".tip");
+ const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;
+ const dpr=window.devicePixelRatio||1;canvas.width=w*dpr;canvas.height=h*dpr;
+ const c=canvas.getContext("2d");c.scale(dpr,dpr);c.font="12px system-ui";c.fillStyle="#52686c";
+ let hits=[];
+ function line(x1,y1,x2,y2){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+ function label(t,x,y,align="left"){c.textAlign=align;c.fillText(t,x,y)}
+ c.strokeStyle="#d8e3e4";
+ if(s.type==="scatter"){
+  const pts=s.datasets.flatMap(ds=>ds.data),l=55,r=w-15,t=12,b=h-48;
+  const xmin=0,xmax=100,ymin=0,ymax=100;
+  for(let i=0;i<=5;i++){const x=l+(r-l)*i/5,y=b-(b-t)*i/5;line(x,t,x,b);line(l,y,r,y);label(String(i*20),x,b+16,"center");label(String(i*20),l-6,y+4,"right")}
+  label(s.xlabel,(l+r)/2,h-5,"center");c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);label(s.ylabel,0,0,"center");c.restore();
+  for(const ds of s.datasets)for(const p of ds.data){
+   const x=l+(p.x-xmin)/(xmax-xmin)*(r-l),y=b-(p.y-ymin)/(ymax-ymin)*(b-t);
+   c.fillStyle=ds.backgroundColor;c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();hits.push({x,y,tip:p.tip});
+  }
+ }else if(s.axis==="y"){
+  const l=Math.min(w*.43,245),r=w-20,t=10,b=h-27,n=s.labels.length,max=Math.max(1,...s.datasets[0].data);
+  for(let i=0;i<=5;i++){const x=l+(r-l)*i/5;line(x,t,x,b);label((max*i/5).toFixed(0),x,b+16,"center")}
+  const step=(b-t)/Math.max(1,n);
+  s.labels.forEach((name,i)=>{const y=t+i*step,v=s.datasets[0].data[i],end=l+(r-l)*v/max;
+   c.fillStyle="#52686c";label(name.length>30?name.slice(0,28)+"…":name,l-6,y+step*.65,"right");
+   c.fillStyle="#087e80";c.fillRect(l,y+step*.18,end-l,step*.64);hits.push({x:(l+end)/2,y:y+step/2,rect:[l,y,end-l,step],tip:s.tips[i]});
+  });
+ }else{
+  const l=42,r=w-15,t=12,b=h-105,n=s.labels.length,max=Math.max(1,...s.datasets[0].data),step=(r-l)/Math.max(1,n);
+  for(let i=0;i<=5;i++){const y=b-(b-t)*i/5;line(l,y,r,y);label((max*i/5).toFixed(0),l-5,y+4,"right")}
+  s.labels.forEach((name,i)=>{const x=l+i*step,v=s.datasets[0].data[i],y=b-(b-t)*v/max;
+   c.fillStyle="#087e80";c.fillRect(x+step*.12,y,step*.76,b-y);
+   c.save();c.translate(x+step*.5,b+5);c.rotate(-Math.PI/3);c.fillStyle="#52686c";label(name,0,0,"right");c.restore();
+   hits.push({x:x+step/2,y:(y+b)/2,rect:[x,y,step,b-y],tip:s.tips[i]});
+  });
+ }
+ canvas.onmousemove=e=>{
+  const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+  let hit=hits.find(p=>p.rect?x>=p.rect[0]&&x<=p.rect[0]+p.rect[2]&&y>=p.rect[1]&&y<=p.rect[1]+p.rect[3]:Math.hypot(p.x-x,p.y-y)<9);
+  if(!hit){tip.style.display="none";return}
+  tip.textContent=hit.tip;tip.style.display="block";tip.style.left=Math.max(0,Math.min(x+12,w-tip.offsetWidth))+"px";tip.style.top=Math.max(0,Math.min(y+12,h-tip.offsetHeight))+"px";
+ };
+ canvas.onmouseleave=()=>{tip.style.display="none"};
+}
+function renderChart(id,s){
+ const canvas=$(id),box=canvas.parentElement;
+ if(charts[id]){charts[id].destroy();delete charts[id]}
+ canvas.onmousemove=null;canvas.onmouseleave=null;box.querySelector(".tip").style.display="none";
+ box.querySelector(".empty").style.display=(!rows.length||(s.type==="scatter"&&!s.datasets.some(d=>d.data.length))||(s.type==="bar"&&!s.labels.length))?"flex":"none";
+ fallbackSpecs[id]=s;
+ if(window.Chart){charts[id]=new Chart(canvas,chartJsSpec(s))}
+ else drawFallback(id,s);
+}
+function renderCharts(){
+ const key=$("indicator").value,byState=new Map();
+ for(const r of rows){if(!valid(r[key]))continue;if(!byState.has(r.state))byState.set(r.state,[]);byState.get(r.state).push(r[key])}
+ const states=[...byState].map(([s,a])=>[s,mean(a)]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+ renderChart("stateChart",barSpec(states.map(a=>a[0]),states.map(a=>a[1]),states.map(a=>a[0]+": "+a[1].toFixed(1)+"%")));
+ [[school,stunt,"Women’s schooling","Stunting","scatter1","corr1"],[birth,vacc,"Institutional births","Full vaccination","scatter2","corr2"]].forEach(([x,y,xl,yl,id,ci])=>{
+  const r=corr(rows,x,y),n=rows.filter(a=>valid(a[x])&&valid(a[y])).length;
+  $(ci).textContent="Pearson r = "+(r===null?"—":r.toFixed(4))+" · n = "+n;
+  renderChart(id,scatterSpec(x,y,xl,yl));
+ });
+ const top=[...rows].sort((a,b)=>b[index]-a[index]||a.state.localeCompare(b.state)||a.district.localeCompare(b.district)).slice(0,15);
+ renderChart("rankChart",barSpec(top.map(r=>r.district+" · "+r.state),top.map(r=>r[index]),top.map(r=>r.district+" · "+r.state+"\nIndex: "+r[index].toFixed(2)),"y"));
+}
+function display(v,k){
+ if(v===null||v===undefined)return k===vacc?"n<25":"—";
+ if(typeof v==="boolean")return v?"Yes":"No";
+ if(valid(v))return k===index?v.toFixed(2):k==="index_indicator_count"?String(v):v.toFixed(1);
+ return String(v);
+}
+function renderTable(){
+ const sorted=[...rows].sort((a,b)=>{
+  const x=a[sortKey],y=b[sortKey];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
+  return sortDir*(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}));
+ });
+ const pages=Math.max(1,Math.ceil(sorted.length/pageSize));page=Math.min(page,pages-1);
+ const head=$("thead");head.replaceChildren();const tr=document.createElement("tr");
+ for(const [k,l] of fields){
+  const th=document.createElement("th"),btn=document.createElement("button");
+  th.scope="col";th.setAttribute("aria-sort",sortKey===k?(sortDir===1?"ascending":"descending"):"none");
+  btn.textContent=l+(sortKey===k?(sortDir===1?" ↑":" ↓"):"");
+  btn.onclick=()=>{if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1}page=0;renderTable()};
+  th.append(btn);tr.append(th);
+ }head.append(tr);
+ const body=$("tbody");body.replaceChildren();
+ for(const r of sorted.slice(page*pageSize,(page+1)*pageSize)){
+  const row=document.createElement("tr");for(const [k] of fields){const td=document.createElement("td");td.textContent=display(r[k],k);row.append(td)}body.append(row);
+ }
+ $("pageInfo").textContent=sorted.length?"Page "+(page+1)+" of "+pages+" · "+sorted.length+" rows":"0 rows";
+ $("prev").disabled=page===0;$("next").disabled=page>=pages-1;
+ $("tablewrap").scrollTop=0;
+}
+function refresh(){rows=filtered();page=0;kpis();renderCharts();renderTable()}
+for(const id of ["state","group"])$(id).addEventListener("change",refresh);
+$("search").addEventListener("input",refresh);
+$("indicator").addEventListener("change",renderCharts);
+$("reset").onclick=()=>{$("state").value="";$("group").value="";$("search").value="";refresh()};
+$("prev").onclick=()=>{if(page>0){page--;renderTable()}};
+$("next").onclick=()=>{page++;renderTable()};
+// Read local CSV files. PapaParse is preferred when the CDN is available.
+let papaReady = false;
+const papaScript = document.createElement("script");
+papaScript.src = "https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js";
+papaScript.async = true;
+papaScript.onload = () => { papaReady = !!window.Papa; };
+document.head.append(papaScript);
+
+function readCsvFallback(text) {
+  const records = [];
+  let record = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && cell === "") quoted = true;
+    else if (ch === ",") { record.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      record.push(cell); records.push(record); record = []; cell = "";
+    } else cell += ch;
+  }
+  if (quoted) throw new Error("The CSV has an unclosed quoted field.");
+  if (cell !== "" || record.length) { record.push(cell); records.push(record); }
+  const nonempty = records.filter(r => r.some(v => v.trim() !== ""));
+  if (!nonempty.length) return { data: [], headers: [] };
+  const headers = nonempty.shift().map(v => v.trim());
+  const data = nonempty.map((r, i) => {
+    if (r.length !== headers.length) throw new Error("CSV row " + (i + 2) + " has the wrong number of fields.");
+    return Object.fromEntries(headers.map((h, j) => [h, r[j]]));
+  });
+  return { data, headers };
+}
+
+function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, "");
+  let result;
+  if (papaReady && window.Papa) {
+    const parsed = window.Papa.parse(text, {
+      header: true, skipEmptyLines: "greedy",
+      transformHeader: h => h.trim()
+    });
+    if (parsed.errors.length) throw new Error("CSV could not be read. " + parsed.errors[0].message);
+    result = { data: parsed.data, headers: parsed.meta.fields || [] };
+  } else result = readCsvFallback(text);
+  if (new Set(result.headers).size !== result.headers.length) throw new Error("The CSV has duplicate column names.");
+  return result;
+}
+
+function quantile(sorted, q) {
+  const pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+function prepareData(parsed) {
+  const required = fields.slice(0, 10).map(f => f[0]);
+  const missing = required.filter(k => !parsed.headers.includes(k));
+  if (missing.length) throw new Error("Missing columns: " + missing.join(", "));
+  if (parsed.data.length < 2) throw new Error("Please load at least two district rows.");
+  const seen = new Set();
+  const data = parsed.data.map((input, i) => {
+    const r = {};
+    for (const k of ["state", "district"]) {
+      r[k] = String(input[k] ?? "").trim();
+      if (!r[k]) throw new Error("Missing " + k + " at data row " + (i + 1) + ".");
+    }
+    const id = JSON.stringify([r.state, r.district]);
+    if (seen.has(id)) throw new Error("Duplicate state and district at data row " + (i + 1) + ".");
+    seen.add(id);
+    for (const [k] of indicators) {
+      const s = String(input[k] ?? "").trim();
+      if (s === "" && k === vacc) { r[k] = null; continue; }
+      const n = s === "" ? NaN : Number(s);
+      if (!Number.isFinite(n) || n < 0 || n > 100) {
+        throw new Error("Expected a percentage from 0 to 100 in " + k + " at data row " + (i + 1) + ".");
+      }
+      r[k] = n;
+    }
+    r.vaccination_missing_flag = r[vacc] === null;
+    r.index_indicator_count = r.vaccination_missing_flag ? 7 : 8;
+    return r;
+  });
+  const adverse = new Set(["children_u5_stunted_pct","children_u5_wasted_pct","children_u5_underweight_pct"]);
+  const limits = {};
+  for (const [k] of indicators) {
+    const a = values(data, k);
+    let lo = Infinity, hi = -Infinity;
+    for (const v of a) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (!(hi > lo)) throw new Error("Cannot scale " + k + " because it has no variation.");
+    limits[k] = [lo, hi];
+  }
+  const raw = data.map(r => {
+    let sum = 0, n = 0;
+    for (const [k] of indicators) {
+      if (!valid(r[k])) continue;
+      const [lo, hi] = limits[k], v = (r[k] - lo) / (hi - lo);
+      sum += adverse.has(k) ? v : 1 - v; n++;
+    }
+    return sum / n;
+  });
+  let lo = Infinity, hi = -Infinity;
+  for (const v of raw) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) throw new Error("The combined index has no variation.");
+  const scores = raw.map(v => 100 * (v - lo) / (hi - lo));
+  const sorted = [...scores].sort((a,b) => a-b);
+  const cuts = [0.25, 0.5, 0.75].map(q => quantile(sorted, q));
+  data.forEach((r, i) => {
+    r[index] = scores[i];
+    r.need_group = scores[i] <= cuts[0] ? groups[0] :
+      scores[i] <= cuts[1] ? groups[1] : scores[i] <= cuts[2] ? groups[2] : groups[3];
+  });
+  return data;
+}
+
+function buildInsights() {
+  const list = $("insightList");
+  list.replaceChildren();
+  const add = text => { const li = document.createElement("li"); li.textContent = text; list.append(li); };
+  const ordered = [...DATA].sort((a,b) => b[index] - a[index]);
+  const high = ordered[0], low = ordered[ordered.length - 1];
+  add(high.district + " (" + high.state + ") has a gap score of " + high[index].toFixed(2) +
+      ". The lowest score is " + low[index].toFixed(2) + " in " + low.district + " (" + low.state + ").");
+  add(DATA.filter(r => r.need_group === "Critical").length.toLocaleString() + " districts are in the Critical group.");
+  const tests = [
+    [school, stunt, "Women’s schooling and child stunting"],
+    [vacc, "children_u5_underweight_pct", "Vaccination and child underweight"],
+    [birth, "children_u5_wasted_pct", "Institutional births and child wasting"]
+  ];
+  for (const [x,y,label] of tests) {
+    const r = corr(DATA, x, y);
+    const n = DATA.filter(d => valid(d[x]) && valid(d[y])).length;
+    add(r === null ? label + " could not be compared." :
+      label + " have a " + (r < 0 ? "negative" : r > 0 ? "positive" : "zero") +
+      " correlation (r = " + r.toFixed(4) + ", " + n.toLocaleString() + " districts).");
+  }
+}
+
+function clearDashboard() {
+  DATA = []; rows = []; page = 0;
+  for (const id of Object.keys(charts)) { charts[id].destroy(); delete charts[id]; }
+  for (const id of Object.keys(fallbackSpecs)) delete fallbackSpecs[id];
+  $("dashboard").hidden = true;
+  $("filterBar").hidden = true;
+}
+
+let uploadVersion = 0;
+$("csvFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const version = ++uploadVersion;
+  clearDashboard();
+  $("emptyStart").hidden = false;
+  $("status").textContent = "Reading your CSV…";
+  try {
+    const text = await file.text();
+    if (version !== uploadVersion) return;
+    const loaded = prepareData(parseCsv(text));
+    DATA = loaded;
+    $("state").replaceChildren();
+    const all = document.createElement("option"); all.value = ""; all.textContent = "All states"; $("state").append(all);
+    for (const s of [...new Set(DATA.map(r => r.state))].sort((a,b) => a.localeCompare(b))) {
+      const o = document.createElement("option"); o.value = s; o.textContent = s; $("state").append(o);
+    }
+    $("state").value = ""; $("group").value = ""; $("search").value = "";
+    sortKey = index; sortDir = -1;
+    $("dashboard").hidden = false; $("filterBar").hidden = false; $("emptyStart").hidden = true;
+    buildInsights(); refresh();
+    $("status").textContent = "Loaded " + DATA.length.toLocaleString() + " districts from " + file.name + ".";
+  } catch (error) {
+    if (version !== uploadVersion) return;
+    clearDashboard();
+    $("status").textContent = "Could not load the CSV. " + error.message;
+  } finally {
+    if (version === uploadVersion) event.target.value = "";
+  }
+});
+
+let resizeTimer;
+window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{
+ if(!window.Chart)for(const [id,s] of Object.entries(fallbackSpecs))drawFallback(id,s);
+},120)});
+const cdn=document.createElement("script");
+cdn.src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.8/chart.umd.min.js";
+cdn.async=true;cdn.onload=()=>{if(window.Chart && DATA.length && !$("dashboard").hidden)renderCharts()};
+document.head.append(cdn);
+</script>
+</body>
+</html>
