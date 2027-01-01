@@ -472,6 +472,43 @@ const cdn=document.createElement("script");
 cdn.src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.8/chart.umd.min.js";
 cdn.async=true;cdn.onload=()=>{if(window.Chart && DATA.length && !$("dashboard").hidden)renderCharts()};
 document.head.append(cdn);
+// Auto-load nfhs6_clean_merged.csv when the page opens
+window.addEventListener("DOMContentLoaded", async () => {
+  const version = ++uploadVersion;
+  $("status").textContent = "Loading NFHS-6 dataset…";
+  try {
+    const res = await fetch("nfhs6_clean_merged.csv");
+    if (!res.ok) throw new Error("Could not fetch nfhs6_clean_merged.csv");
+    const text = await res.text();
+    if (version !== uploadVersion) return;
+    DATA = prepareData(parseCsv(text));
+    $("state").replaceChildren();
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "All states";
+    $("state").append(all);
+    for (const s of [...new Set(DATA.map(r => r.state))].sort((a, b) => a.localeCompare(b))) {
+      const o = document.createElement("option");
+      o.value = s;
+      o.textContent = s;
+      $("state").append(o);
+    }
+    $("state").value = "";
+    $("group").value = "";
+    $("search").value = "";
+    sortKey = index;
+    sortDir = -1;
+    $("dashboard").hidden = false;
+    $("filterBar").hidden = false;
+    $("emptyStart").hidden = true;
+    buildInsights();
+    refresh();
+    $("status").textContent = "Loaded " + DATA.length.toLocaleString() + " districts from nfhs6_clean_merged.csv.";
+  } catch (err) {
+    console.warn("Auto-load skipped:", err);
+    $("status").textContent = "No file loaded.";
+  }
+});
 </script>
 </body>
 </html>
